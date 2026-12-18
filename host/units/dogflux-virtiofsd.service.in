@@ -1,0 +1,40 @@
+# Started when the VM connects, and ends when the VM stops.
+[Unit]
+Description=Shared directory of the GPU job VM
+Requires=dogflux-virtiofsd.socket
+RequiresMountsFor=@MOUNT@
+
+[Service]
+User=_dogflux
+Group=_dogflux
+# _dogflux is seen as the VM's user, both by the VM and by the job container.
+ExecStart=/usr/libexec/virtiofsd --fd=3 --shared-dir=@MOUNT@/cluster --sandbox=namespace \
+    --uid-map=:@VM_UID@:@UID@:1: --gid-map=:@VM_GID@:@GID@:1:
+LimitNOFILE=1048576
+
+# An escape from virtiofsd lands in _dogflux, which also runs the job containers. Keep it away from
+# what that account has besides the shared directory: the network, its home (podman's storage and
+# its own systemd units), its systemd instance and podman in /run/user, and the SSH keys.
+CapabilityBoundingSet=
+InaccessiblePaths=/etc/dogflux /var/lib/dogflux
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateIPC=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectSystem=strict
+ReadWritePaths=@MOUNT@/cluster
+RestrictAddressFamilies=AF_UNIX
+# Those of virtiofsd's own sandbox.
+RestrictNamespaces=mnt net pid user
+RestrictRealtime=yes
+# Files of the VM can't become setuid or setgid on the host.
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+# Not ProtectKernelTunables, ProtectKernelLogs, ProtectProc or ProcSubset: they hide parts of /proc,
+# and the kernel then refuses the new /proc that virtiofsd mounts in its sandbox.

@@ -1,0 +1,30 @@
+# Runs under the VM user's account, but as a system unit: Flux's commands look for an instance in
+# /run/flux by default, so no environment variable is needed.
+[Unit]
+Description=Flux queue for GPU jobs
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=@USER@
+RuntimeDirectory=flux
+StateDirectory=dogflux
+StateDirectoryMode=0700
+ExecStart=/usr/bin/flux broker \
+    --config-path=/etc/dogflux/flux.toml \
+    -Srundir=/run/flux \
+    -Slocal-uri=local:///run/flux/local \
+    -Sstatedir=/var/lib/dogflux \
+    -Slog-stderr-level=6 \
+    -Slog-stderr-mode=local \
+    -Sbroker.rc2_none \
+    -Sbroker.sd-notify=1 \
+    -Sbroker.cleanup-timeout=30
+ExecReload=/usr/bin/flux config reload
+KillMode=mixed
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

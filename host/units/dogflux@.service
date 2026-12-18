@@ -1,0 +1,12 @@
+[Unit]
+Description=GPU job container
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/local/libexec/dogflux/dogflux-run
+ExecStopPost=/usr/local/libexec/dogflux/dogflux-run --cleanup
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# sshd always ends with 255 when the client disconnects. The job's own status goes through SSH.
+SuccessExitStatus=255

@@ -1,0 +1,14 @@
+# Used by gpurun only. CID 2 is always the host.
+Host gpubox
+    HostName vsock/2
+    Port 2222
+    User job
+    ProxyCommand /usr/lib/systemd/systemd-ssh-proxy %h %p
+    ProxyUseFdpass yes
+    CheckHostIP no
+    HostKeyAlias gpubox
+    StrictHostKeyChecking accept-new
+    IdentityFile ~/.ssh/dogflux_ed25519
+    IdentitiesOnly yes
+    BatchMode yes
+    ForwardAgent no

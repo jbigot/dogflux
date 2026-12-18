@@ -1,0 +1,12 @@
+[Unit]
+Description=Entry point for GPU jobs from the VM
+ConditionUser=_dogflux
+
+[Socket]
+ListenStream=vsock::2222
+Accept=yes
+# Waiting connections included.
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target

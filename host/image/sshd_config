@@ -1,0 +1,21 @@
+# sshd for a single connection, running as the unprivileged user "job" inside the container.
+HostKey /etc/dogflux/keys/ssh_host_ed25519_key
+AuthorizedKeysFile /etc/dogflux/keys/authorized_keys
+# The keys belong to the host's root, which appears as "nobody" here.
+StrictModes no
+PidFile none
+
+AllowUsers job
+AuthenticationMethods publickey
+KbdInteractiveAuthentication no
+PasswordAuthentication no
+UsePAM no
+# A client that doesn't log in must not hold the job lock.
+LoginGraceTime 20
+MaxAuthTries 3
+
+DisableForwarding yes
+MaxSessions 1
+PermitUserRC no
+PrintLastLog no
+PrintMotd no

@@ -1,0 +1,14 @@
+Source: flux-core
+Section: net
+Priority: optional
+Maintainer: dogflux <root@localhost>
+Standards-Version: 4.6.2
+Build-Depends: debhelper-compat (= 13)
+Homepage: https://github.com/flux-framework/flux-core
+
+Package: flux-core
+Architecture: any
+Depends: lua-posix, lua5.1, python3, python3-cffi, python3-ply, python3-yaml,
+ ${misc:Depends}, ${shlibs:Depends}
+Description: Flux resource manager framework (local build)
+ Single-user build, without flux-security: a Flux instance only accepts jobs from its owner.

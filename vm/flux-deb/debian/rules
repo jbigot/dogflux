@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+# Derived from the packaging in Flux's git repository, which its release tarballs don't include.
+# Differences: no flux-security, and no system service.
+
+%:
+	dh $@
+
+# The release tarball already contains the generated files.
+override_dh_autoreconf:
+
+override_dh_auto_configure:
+	PYTHON_VERSION=3 dh_auto_configure -- --without-flux-security --with-systemdsystemunitdir=no
+
+override_dh_auto_install:
+	dh_auto_install
+	find debian -name '*.la' -delete
+
+override_dh_usrlocal:

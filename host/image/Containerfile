@@ -1,0 +1,41 @@
+# Minimal image for GPU jobs: the OS, sshd and a few system libraries.
+# CUDA and ROCm are shipped by the VM in /cluster. NVIDIA's driver libraries are injected by CDI.
+#
+# The release must match the VM's, or be newer, for binaries built in the VM to run here.
+ARG BASE=docker.io/library/ubuntu:26.04
+FROM ${BASE}
+
+# System libraries that jobs need and /cluster doesn't provide (EXTRA_PACKAGES in dogflux.conf).
+ARG EXTRA_PACKAGES=""
+# IDs of the VM's user, mapped to _dogflux on the host (VM_UID and VM_GID in dogflux.conf).
+ARG JOB_UID=1000
+ARG JOB_GID=1000
+
+RUN export DEBIAN_FRONTEND=noninteractive \
+ && apt-get update \
+ && apt-get -y upgrade \
+ && apt-get -y install --no-install-recommends \
+        libatomic1 \
+        libdrm-amdgpu1 \
+        libdrm2 \
+        libelf1t64 \
+        libgomp1 \
+        libnuma1 \
+        libstdc++6 \
+        openssh-server \
+        ${EXTRA_PACKAGES} \
+ && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*
+
+# The job's user, whose home is the per-job tmpfs. A user of the base image with the same UID, such
+# as Ubuntu's own, makes way for it; a group with the same GID is reused.
+RUN user=$(getent passwd "$JOB_UID" | cut -d: -f1) \
+ && if [ -n "$user" ]; then userdel "$user"; fi \
+ && if ! getent group "$JOB_GID" >/dev/null; then groupadd -g "$JOB_GID" job; fi \
+ && useradd -u "$JOB_UID" -g "$JOB_GID" -M -d /tmp -s /bin/bash job \
+ && mkdir -p /cluster /etc/dogflux/keys
+
+COPY sshd_config /etc/dogflux/sshd_config
+
+USER job
+WORKDIR /tmp
+CMD ["/usr/sbin/sshd", "-i", "-e", "-f", "/etc/dogflux/sshd_config"]

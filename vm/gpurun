@@ -1,0 +1,60 @@
+#!/bin/bash
+# Run a command in a GPU container on the host, in the current directory.
+#
+# Usage: gpurun [-t] [-e VAR[=VALUE]]... [--] COMMAND [ARG...]
+#   -t  allocate a terminal (merges stdout and stderr)
+#   -e  pass a variable to the job, in addition to the default ones
+#
+# Normally started through Flux:  flux run -g1 -t 10m gpurun ./app
+# Returns the command's exit code, 128+N if signal N killed it, or 255 if the connection failed or
+# the container was killed.
+set -euo pipefail
+
+# Only these variables go from the VM to the job, and only if they are set.
+# GPURUN_ENV can add names, separated by spaces.
+variables=(CUDA_CACHE_PATH HIP_VISIBLE_DEVICES LD_LIBRARY_PATH OMP_NUM_THREADS ROCM_PATH)
+read -ra extra <<<"${GPURUN_ENV-}"
+variables+=("${extra[@]}")
+
+config=${GPURUN_SSH_CONFIG:-/etc/dogflux/ssh_config}
+tty=-T
+# Applied in this order, so that -e wins over the VM's variables, which win over the defaults.
+# The caches would otherwise be lost with each container: CUDA's compiled kernels, ROCm's (comgr) and
+# others that follow XDG_CACHE_HOME.
+defaults=(CUDA_CACHE_PATH=/cluster/.cache/cuda XDG_CACHE_HOME=/cluster/.cache)
+forwarded=()
+assignments=()
+
+usage() {
+    sed -n '2,9s/^# \{0,1\}//p' "$0" >&2
+    exit 2
+}
+
+while getopts ':te:' option; do
+    case $option in
+    t) tty=-tt ;;
+    e)
+        if [[ $OPTARG == *=* ]]; then assignments+=("$OPTARG"); else variables+=("$OPTARG"); fi
+        ;;
+    *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+(($#)) || usage
+
+directory=$(pwd -P)
+if [[ $directory/ != /cluster/* ]]; then
+    echo "gpurun: the job only sees /cluster, but the current directory is $directory" >&2
+    exit 2
+fi
+
+for name in "${variables[@]}"; do
+    [[ -v $name ]] && forwarded+=("$name=${!name}")
+done
+
+# The remote shell parses the command again, so every word is quoted.
+printf -v command '%q ' cd "$directory"
+printf -v job '%q ' env "${defaults[@]}" "${forwarded[@]}" "${assignments[@]}" "$@"
+# Not "exec": SSH reports a command killed by a signal as 255, like a lost connection, while the
+# shell turns it into 128+N.
+exec ssh -F "$config" "$tty" gpubox "$command && $job; exit \$?"
